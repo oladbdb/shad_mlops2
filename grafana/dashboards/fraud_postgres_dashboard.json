@@ -1,0 +1,240 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "orientation": "auto",
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0,
+        "showValue": "auto",
+        "stacking": "none",
+        "groupWidth": 0.7,
+        "barWidth": 0.97,
+        "fullHighlight": false,
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      },
+      "pluginVersion": "10.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH filtered AS (\n    SELECT score\n    FROM scores\n    WHERE\n        score IS NOT NULL\n        AND (\n            $gv$${state:raw}$gv$ IN ('__all', 'All', '%', concat('$', '__all'))\n            OR us_state = $gv$${state:raw}$gv$\n        )\n        AND (\n            $gv$${merch:raw}$gv$ IN ('__all', 'All', '%', concat('$', '__all'))\n            OR merch = $gv$${merch:raw}$gv$\n        )\n    ORDER BY created_at DESC\n    LIMIT 1000\n),\nbinned AS (\n    SELECT\n        width_bucket(score, 0, 1, 20) AS bin,\n        COUNT(*) AS cnt\n    FROM filtered\n    GROUP BY bin\n)\nSELECT\n    ROUND(((bin - 1) * 0.05)::numeric, 2)::text || '-' ||\n    ROUND((bin * 0.05)::numeric, 2)::text AS score_bin,\n    cnt::float / NULLIF(SUM(cnt) OVER (), 0) AS density\nFROM binned\nWHERE bin BETWEEN 1 AND 20\nORDER BY bin",
+          "refId": "A"
+        }
+      ],
+      "title": "Плотность распределения скоров",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      },
+      "pluginVersion": "10.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "postgres"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT\n    $__timeGroupAlias(created_at, '1m'),\n    COUNT(*) / 60.0 AS tps\nFROM scores\nWHERE\n    $__timeFilter(created_at)\n    AND (\n        $gv$${state:raw}$gv$ IN ('__all', 'All', '%', concat('$', '__all'))\n        OR us_state = $gv$${state:raw}$gv$\n    )\n    AND (\n        $gv$${merch:raw}$gv$ IN ('__all', 'All', '%', concat('$', '__all'))\n        OR merch = $gv$${merch:raw}$gv$\n    )\nGROUP BY 1\nORDER BY 1",
+          "refId": "A"
+        }
+      ],
+      "title": "TPS обработки транзакций",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "id": 3,
+      "options": {
+        "orientation": "auto",
+        "xTickLabelRotation": -45,
+        "xTickLabelSpacing": 0,
+        "showValue": "auto",
+        "stacking": "none",
+        "groupWidth": 0.7,
+        "barWidth": 0.97,
+        "fullHighlight": false,
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      },
+      "pluginVersion": "10.0.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH last_tx AS (\n    SELECT\n        cat_id,\n        fraud_flag\n    FROM scores\n    WHERE\n        cat_id IS NOT NULL\n        AND (\n            $gv$${state:raw}$gv$ IN ('__all', 'All', '%', concat('$', '__all'))\n            OR us_state = $gv$${state:raw}$gv$\n        )\n        AND (\n            $gv$${merch:raw}$gv$ IN ('__all', 'All', '%', concat('$', '__all'))\n            OR merch = $gv$${merch:raw}$gv$\n        )\n    ORDER BY created_at DESC\n    LIMIT 1000\n)\nSELECT\n    cat_id,\n    AVG(fraud_flag::float) AS avg_fraud_rate\nFROM last_tx\nGROUP BY cat_id\nORDER BY avg_fraud_rate DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Средняя доля фродовых транзакций по cat_id за последние 1000 транзакций",
+      "type": "barchart"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": [
+    "fraud",
+    "mlops",
+    "postgres"
+  ],
+  "templating": {
+    "list": [
+      {
+        "allValue": "__all",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "__all"
+        },
+        "datasource": {
+          "type": "postgres",
+          "uid": "postgres"
+        },
+        "definition": "SELECT DISTINCT us_state AS __text, us_state AS __value FROM scores WHERE us_state IS NOT NULL AND us_state <> '' ORDER BY us_state",
+        "hide": 0,
+        "includeAll": true,
+        "multi": false,
+        "name": "state",
+        "options": [],
+        "query": "SELECT DISTINCT us_state AS __text, us_state AS __value FROM scores WHERE us_state IS NOT NULL AND us_state <> '' ORDER BY us_state",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": "__all",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "__all"
+        },
+        "datasource": {
+          "type": "postgres",
+          "uid": "postgres"
+        },
+        "definition": "SELECT DISTINCT merch AS __text, merch AS __value FROM scores WHERE merch IS NOT NULL AND merch <> '' ORDER BY merch",
+        "hide": 0,
+        "includeAll": true,
+        "multi": false,
+        "name": "merch",
+        "options": [],
+        "query": "SELECT DISTINCT merch AS __text, merch AS __value FROM scores WHERE merch IS NOT NULL AND merch <> '' ORDER BY merch",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "",
+  "title": "Fraud Scoring PostgreSQL Dashboard",
+  "uid": "fraud-postgres-dashboard",
+  "version": 101,
+  "weekStart": ""
+}

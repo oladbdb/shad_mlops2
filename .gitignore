@@ -1,0 +1,9 @@
+.venv
+.env
+*.DS_Store
+*.csv
+__pycache__/
+*.pyc
+*.pyo
+*.log
+Thumbs.db
